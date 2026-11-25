@@ -70,6 +70,16 @@ export function createApp({ repo, config, mailer }) {
     await issueSession(res, user);
     res.status(201).json({ user: publicUser(user) });
   });
+  app.post('/api/auth/register-admin', authLimit, async (req, res) => {
+    const data = z.object({ name, email, password, inviteCode: z.string().min(1).max(256), department: z.string().trim().min(2).max(120), title: z.string().trim().min(2).max(120), phone: z.string().trim().max(32).optional() }).parse(req.body);
+    if (!config.adminRegistrationCode) throw fail(503, 'Admin registration is not configured. Contact your system owner.');
+    const submittedCode = createHash('sha256').update(data.inviteCode).digest();
+    const expectedCode = createHash('sha256').update(config.adminRegistrationCode).digest();
+    if (!timingSafeEqual(submittedCode, expectedCode)) throw fail(403, 'The admin registration code is incorrect.');
+    const user = await repo.createUser({ name: data.name, email: data.email, password_hash: await hashPassword(data.password), role: 'admin', adminProfile: { department: data.department, title: data.title, phone: data.phone } });
+    await issueSession(res, user);
+    res.status(201).json({ user: publicUser(user) });
+  });
   // Precomputed fallback ensures unknown emails still execute password derivation.
   const fallbackHash = hashPassword(token());
   app.post('/api/auth/login', authLimit, async (req, res) => {
