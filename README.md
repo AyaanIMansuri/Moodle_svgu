@@ -37,19 +37,9 @@ npm.cmd ci --cache .npm-cache
 if (!(Test-Path apps/api/.env)) { Copy-Item apps/api/.env.example apps/api/.env }
 ```
 
-Create an empty MySQL database and a dedicated local database user through MySQL Workbench or the MySQL command line. Replace the sample password yourself:
-
-```sql
-CREATE DATABASE edulearn CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'edulearn'@'localhost' IDENTIFIED BY 'choose-a-local-database-password';
-GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES
-  ON edulearn.* TO 'edulearn'@'localhost';
-```
-
-Edit `apps/api/.env`: set `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and a `DEMO_PASSWORD` of at least 12 characters. No real credentials are included. The API always loads that file relative to its source location, independent of the shell's current directory. Existing process environment variables take precedence over the file.
+Start Apache and MySQL in XAMPP, then import `apps/api/database/xampp-setup.sql` in phpMyAdmin. It creates the `moodle` database and all current LMS tables. Copy `apps/api/.env.example` to `apps/api/.env`; the defaults use the common local XAMPP account (`root` with an empty password). Change `DB_USER` or `DB_PASSWORD` if your MySQL setup differs, and set a `DEMO_PASSWORD` of at least 12 characters. The API always loads that file relative to its source location, independent of the shell's current directory. Existing process environment variables take precedence over the file.
 
 ```powershell
-npm.cmd run db:migrate
 npm.cmd run db:seed
 npm.cmd test
 npm.cmd run typecheck

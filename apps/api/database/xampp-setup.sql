@@ -1,0 +1,79 @@
+-- Import this file in phpMyAdmin or run it from the MySQL command line.
+CREATE DATABASE IF NOT EXISTS moodle
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+USE moodle;
+
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  name VARCHAR(190) PRIMARY KEY,
+  applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS users (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ name VARCHAR(100) NOT NULL,
+ email VARCHAR(190) NOT NULL UNIQUE,
+ password_hash VARCHAR(255) NOT NULL,
+ role ENUM('admin','teacher','student') NOT NULL DEFAULT 'student',
+ status ENUM('active','suspended') NOT NULL DEFAULT 'active',
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ INDEX idx_users_role_status (role,status)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS sessions (
+ token_hash CHAR(64) PRIMARY KEY,
+ user_id BIGINT UNSIGNED NOT NULL,
+ expires_at DATETIME NOT NULL,
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+ INDEX idx_sessions_expiry (expires_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+ token_hash CHAR(64) PRIMARY KEY,
+ user_id BIGINT UNSIGNED NOT NULL UNIQUE,
+ expires_at DATETIME NOT NULL,
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS course_categories (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ name VARCHAR(100) NOT NULL UNIQUE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS courses (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ teacher_id BIGINT UNSIGNED NOT NULL,
+ category_id BIGINT UNSIGNED NULL,
+ title VARCHAR(160) NOT NULL,
+ slug VARCHAR(190) NOT NULL UNIQUE,
+ description TEXT NOT NULL,
+ status ENUM('draft','published','archived') NOT NULL DEFAULT 'draft',
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY (teacher_id) REFERENCES users(id),
+ FOREIGN KEY (category_id) REFERENCES course_categories(id) ON DELETE SET NULL,
+ INDEX idx_courses_status (status)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS enrollments (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ student_id BIGINT UNSIGNED NOT NULL,
+ course_id BIGINT UNSIGNED NOT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE KEY unique_enrollment (student_id,course_id),
+ FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+ FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS activity_logs (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ actor_id BIGINT UNSIGNED NULL,
+ action VARCHAR(100) NOT NULL,
+ entity_id BIGINT UNSIGNED NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- Mark the foundation migration as applied so later migrations run cleanly.
+INSERT IGNORE INTO schema_migrations (name) VALUES ('001_foundation.sql');
