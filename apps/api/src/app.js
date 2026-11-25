@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import nodemailer from 'nodemailer';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { token, digest, hashPassword, verifyPassword, publicUser } from './security.js';
 
 const password = z.string().min(12, 'Use at least 12 characters.').max(128);
@@ -48,6 +49,27 @@ export function createApp({ repo, config, mailer }) {
     await issueSession(res, user);
     res.status(201).json({ user: publicUser(user) });
   });
+  app.post('/api/auth/register-faculty', authLimit, async (req, res) => {
+    const data = z.object({
+      name, email, password, inviteCode: z.string().min(1).max(256),
+      department: z.string().trim().min(2).max(120),
+      designation: z.string().trim().min(2).max(120),
+      qualification: z.string().trim().min(2).max(160),
+      specialization: z.string().trim().max(160).optional(),
+      phone: z.string().trim().max(32).optional(),
+      bio: z.string().trim().max(2000).optional()
+    }).parse(req.body);
+    if (!config.facultyRegistrationCode) throw fail(503, 'Faculty registration is not configured. Contact your administrator.');
+    const submittedCode = createHash('sha256').update(data.inviteCode).digest();
+    const expectedCode = createHash('sha256').update(config.facultyRegistrationCode).digest();
+    if (!timingSafeEqual(submittedCode, expectedCode)) throw fail(403, 'The faculty registration code is incorrect. Contact your administrator.');
+    const user = await repo.createUser({
+      name: data.name, email: data.email, password_hash: await hashPassword(data.password), role: 'teacher',
+      facultyProfile: { department: data.department, designation: data.designation, qualification: data.qualification, specialization: data.specialization, phone: data.phone, bio: data.bio }
+    });
+    await issueSession(res, user);
+    res.status(201).json({ user: publicUser(user) });
+  });
   // Precomputed fallback ensures unknown emails still execute password derivation.
   const fallbackHash = hashPassword(token());
   app.post('/api/auth/login', authLimit, async (req, res) => {
@@ -68,6 +90,23 @@ export function createApp({ repo, config, mailer }) {
     const data = z.object({ name }).parse(req.body);
     await repo.updateProfile(req.user.id, data.name);
     res.json({ user: publicUser({ ...req.user, name: data.name }) });
+  });
+  app.get('/api/faculty/profile', session, roles('teacher'), async (req, res) => {
+    const profile = await repo.facultyProfile(req.user.id);
+    if (!profile) throw fail(404, 'Faculty profile not found.');
+    res.json({ profile });
+  });
+  app.patch('/api/faculty/profile', session, roles('teacher'), async (req, res) => {
+    const profile = z.object({
+      department: z.string().trim().min(2).max(120),
+      designation: z.string().trim().min(2).max(120),
+      qualification: z.string().trim().min(2).max(160),
+      specialization: z.string().trim().max(160).optional(),
+      phone: z.string().trim().max(32).optional(),
+      bio: z.string().trim().max(2000).optional()
+    }).parse(req.body);
+    await repo.updateFacultyProfile(req.user.id, profile);
+    res.json({ profile: { ...profile, specialization: profile.specialization || null, phone: profile.phone || null, bio: profile.bio || null } });
   });
   app.put('/api/profile/password', session, authLimit, async (req, res) => {
     const data = z.object({ currentPassword: z.string().max(128), password }).parse(req.body);

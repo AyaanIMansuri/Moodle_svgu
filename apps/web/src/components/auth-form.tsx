@@ -1,25 +1,141 @@
 'use client';
-import { useState, FormEvent } from 'react';
+
+import { useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, BookOpen, ShieldCheck } from 'lucide-react';
 import { Logo, Notice } from './ui';
 import { useAuth } from './auth';
-import { api, User } from '@/lib/api';
-export function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot-password' | 'reset-password' }) {
-  const router = useRouter(); const params = useSearchParams(); const { setUser } = useAuth();
-  const [error, setError] = useState(''); const [success, setSuccess] = useState(''); const [busy, setBusy] = useState(false);
-  const titles = { login: 'Welcome back.', register: 'Your next chapter starts here.', 'forgot-password': 'Let’s get you back in.', 'reset-password': 'A fresh start.' };
+import { api, type User } from '@/lib/api';
+
+type AuthMode = 'login' | 'register' | 'faculty-login' | 'faculty-register' | 'forgot-password' | 'reset-password';
+
+const titles: Record<AuthMode, string> = {
+  login: 'Welcome back.',
+  register: 'Your next chapter starts here.',
+  'faculty-login': 'Welcome back, faculty.',
+  'faculty-register': 'Start teaching with EduLearn.',
+  'forgot-password': 'Let’s get you back in.',
+  'reset-password': 'A fresh start.',
+};
+
+export function AuthForm({ mode }: { mode: AuthMode }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { setUser } = useAuth();
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [busy, setBusy] = useState(false);
+  const isRegister = mode === 'register' || mode === 'faculty-register';
+  const isLogin = mode === 'login' || mode === 'faculty-login';
+  const isFaculty = mode === 'faculty-login' || mode === 'faculty-register';
+
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setSuccess(''); setBusy(true);
+    event.preventDefault();
+    setError('');
+    setSuccess('');
+    setBusy(true);
     const form = new FormData(event.currentTarget);
-    const body = Object.fromEntries(form);
+    const body: Record<string, FormDataEntryValue | string> = Object.fromEntries(form);
     if (mode === 'reset-password') body.token = params.get('token') || '';
+
     try {
-      const result = await api<{ user?: User; message?: string }>(`/auth/${mode}`, 'POST', body);
-      if (result.user) { setUser(result.user); router.push('/dashboard'); }
-      else setSuccess(result.message || 'Done.');
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+      const endpoint = mode === 'faculty-register'
+        ? 'register-faculty'
+        : mode === 'faculty-login'
+          ? 'login'
+          : mode;
+      const result = await api<{ user?: User; message?: string }>(`/auth/${endpoint}`, 'POST', body);
+
+      if (result.user && isFaculty && result.user.role !== 'teacher' && result.user.role !== 'admin') {
+        await api('/auth/logout', 'POST');
+        setUser(null);
+        setError('This is a student account. Sign in through the student login page instead.');
+      } else if (result.user) {
+        setUser(result.user);
+        router.push('/dashboard');
+      } else {
+        setSuccess(result.message || 'Done.');
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
-  return <main className="auth-layout"><aside className="auth-aside"><Logo light/><div><div className="auth-drawing"><BookOpen size={100} strokeWidth={1}/><span>✦</span></div><span className="eyebrow">A LITTLE PROGRESS, EVERY DAY</span><h2>There&apos;s always<br/>more to <em>discover.</em></h2><p>One course. One new idea. One step closer to the person you want to become.</p></div><small><ShieldCheck size={16}/> A secure space for curious minds.</small></aside><section className="auth-main"><Link href="/" className="back-link">← Back to EduLearn</Link><div className="auth-form-wrap"><span className="eyebrow">{mode === 'register' ? 'JOIN THE LEARNING COMMUNITY' : 'YOUR LEARNING WORKSPACE'}</span><h1>{titles[mode]}</h1><p>{mode === 'register' ? 'Create a student account and make room for what’s next.' : mode === 'login' ? 'Good to see you. Pick up where you left off.' : 'Keep your account secure with a new password.'}</p><Notice>{error}</Notice><Notice success>{success}</Notice>{!success && <form onSubmit={submit} className="form">{mode === 'register' && <label>Full name<input name="name" autoComplete="name" placeholder="Your full name" minLength={2} maxLength={100} required/></label>}{mode !== 'reset-password' && <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required/></label>}{['login', 'register', 'reset-password'].includes(mode) && <label><span className="label-row">Password{mode === 'login' && <Link href="/forgot-password">Forgot password?</Link>}</span><input name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder={mode === 'login' ? 'Enter your password' : 'At least 12 characters'} minLength={mode === 'login' ? 1 : 12} maxLength={128} required/></label>}<button className="button" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in to your workspace' : mode === 'register' ? 'Create your account' : mode === 'forgot-password' ? 'Send reset link' : 'Save new password'}<ArrowRight size={18}/></button></form>}<p className="auth-switch">{mode === 'login' ? <>New to EduLearn? <Link href="/register">Create an account <ArrowUpRight size={14}/></Link></> : <>Already have an account? <Link href="/login">Sign in <ArrowUpRight size={14}/></Link></>}</p>{mode === 'register' && <div className="form-footnote">Teacher and administrator accounts are created by your institution&apos;s administrator.</div>}</div><small className="auth-copyright">© {new Date().getFullYear()} EduLearn. Keep growing.</small></section></main>;
+
+  let accountSwitch = null;
+  if (mode === 'login') {
+    accountSwitch = <>New to EduLearn? <Link href="/register">Create an account <ArrowUpRight size={14} /></Link></>;
+  } else if (mode === 'faculty-login') {
+    accountSwitch = <>New faculty member? <Link href="/faculty/register">Register <ArrowUpRight size={14} /></Link></>;
+  } else if (mode === 'faculty-register') {
+    accountSwitch = <>Already have a faculty account? <Link href="/faculty/login">Sign in <ArrowUpRight size={14} /></Link></>;
+  } else if (mode === 'register') {
+    accountSwitch = <>Already have an account? <Link href="/login">Sign in <ArrowUpRight size={14} /></Link></>;
+  }
+
+  const description = mode === 'register'
+    ? 'Create a student account and make room for what’s next.'
+    : mode === 'faculty-register'
+      ? 'Create your faculty account and start building courses.'
+      : isLogin
+        ? 'Good to see you. Pick up where you left off.'
+        : 'Keep your account secure with a new password.';
+
+  return (
+    <main className={`auth-layout${isFaculty ? ' faculty-auth-layout' : ''}`}>
+      <aside className={`auth-aside${isFaculty ? ' faculty-auth-aside' : ''}`}>
+        <Logo light />
+        <div>
+          <div className="auth-drawing"><BookOpen size={100} strokeWidth={1} /><span>✦</span></div>
+          <span className="eyebrow">{isFaculty ? 'TEACH. INSPIRE. GROW.' : 'A LITTLE PROGRESS, EVERY DAY'}</span>
+          <h2>{isFaculty ? <>Share what<br />you <em>know.</em></> : <>There&apos;s always<br />more to <em>discover.</em></>}</h2>
+          <p>{isFaculty ? 'Create courses, share your expertise, and help learners find their next chapter.' : 'One course. One new idea. One step closer to the person you want to become.'}</p>
+        </div>
+        <small><ShieldCheck size={16} /> A secure space for curious minds.</small>
+      </aside>
+
+      <section className={`auth-main${isFaculty ? ' faculty-auth-main' : ''}`}>
+        {isFaculty
+          ? <div className="faculty-auth-top"><Logo /><Link href="/">Back to EduLearn</Link></div>
+          : <Link href="/" className="back-link">← Back to EduLearn</Link>}
+        <div className="auth-form-wrap">
+          {isFaculty && <div className="faculty-auth-mark"><BookOpen size={19} /><span>EDULEARN <i>/</i> FACULTY</span></div>}
+          <span className="eyebrow">{isFaculty ? 'FACULTY WORKSPACE' : isRegister ? 'JOIN THE LEARNING COMMUNITY' : 'YOUR LEARNING WORKSPACE'}</span>
+          <h1>{titles[mode]}</h1>
+          <p>{description}</p>
+          <Notice>{error}</Notice>
+          <Notice success>{success}</Notice>
+
+          {!success && <form onSubmit={submit} className="form">
+            {isRegister && <label>Full name<input name="name" autoComplete="name" placeholder="Your full name" minLength={2} maxLength={100} required /></label>}
+            {mode !== 'reset-password' && <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></label>}
+            {mode === 'faculty-register' && <>
+              <label>Faculty registration code<input name="inviteCode" autoComplete="off" placeholder="Provided by your administrator" maxLength={256} required /></label>
+              <label>Department<input name="department" placeholder="e.g. Computer Science" minLength={2} maxLength={120} required /></label>
+              <label>Designation<input name="designation" placeholder="e.g. Lecturer" minLength={2} maxLength={120} required /></label>
+              <label>Highest qualification<input name="qualification" placeholder="e.g. M.Sc. Computer Science" minLength={2} maxLength={160} required /></label>
+              <label>Specialization <small>(optional)</small><input name="specialization" placeholder="e.g. Data science" maxLength={160} /></label>
+              <label>Phone number <small>(optional)</small><input name="phone" type="tel" autoComplete="tel" placeholder="Your contact number" maxLength={32} /></label>
+              <label>Faculty bio <small>(optional)</small><textarea name="bio" rows={3} maxLength={2000} placeholder="A short introduction for learners" /></label>
+            </>}
+            {['login', 'register', 'faculty-login', 'faculty-register', 'reset-password'].includes(mode) && <label>
+              <span className="label-row">Password{isLogin && <Link href="/forgot-password">Forgot password?</Link>}</span>
+              <input name="password" type="password" autoComplete={isLogin ? 'current-password' : 'new-password'} placeholder={isLogin ? 'Enter your password' : 'At least 12 characters'} minLength={isLogin ? 1 : 12} maxLength={128} required />
+            </label>}
+            <button className="button" disabled={busy}>
+              {busy ? 'Please wait…' : isLogin ? 'Sign in to your workspace' : mode === 'register' || mode === 'faculty-register' ? (isFaculty ? 'Create faculty account' : 'Create your account') : mode === 'forgot-password' ? 'Send reset link' : 'Save new password'}
+              <ArrowRight size={18} />
+            </button>
+          </form>}
+
+          {accountSwitch && <p className="auth-switch">{accountSwitch}</p>}
+          {mode === 'register' && <div className="form-footnote">Teacher and administrator accounts are created by your institution&apos;s administrator.</div>}
+          {mode === 'faculty-register' && <div className="form-footnote">Faculty registration is invite-only. Ask your EduLearn administrator for a registration code.</div>}
+        </div>
+        <small className="auth-copyright">© {new Date().getFullYear()} EduLearn. Keep growing.</small>
+      </section>
+    </main>
+  );
 }

@@ -21,6 +21,24 @@ CREATE TABLE IF NOT EXISTS users (
  INDEX idx_users_role_status (role,status)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS faculty_profiles (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ user_id BIGINT UNSIGNED NOT NULL UNIQUE,
+ department VARCHAR(120) NULL,
+ designation VARCHAR(120) NULL,
+ qualification VARCHAR(160) NULL,
+ specialization VARCHAR(160) NULL,
+ phone VARCHAR(32) NULL,
+ bio TEXT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ CONSTRAINT fk_faculty_profile_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+ INDEX idx_faculty_profiles_department (department)
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO faculty_profiles (user_id)
+ SELECT id FROM users WHERE role='teacher';
+
 CREATE TABLE IF NOT EXISTS sessions (
  token_hash CHAR(64) PRIMARY KEY,
  user_id BIGINT UNSIGNED NOT NULL,
@@ -76,4 +94,4 @@ CREATE TABLE IF NOT EXISTS activity_logs (
 ) ENGINE=InnoDB;
 
 -- Mark the foundation migration as applied so later migrations run cleanly.
-INSERT IGNORE INTO schema_migrations (name) VALUES ('001_foundation.sql');
+INSERT IGNORE INTO schema_migrations (name) VALUES ('001_foundation.sql'), ('002_faculty_profiles.sql');

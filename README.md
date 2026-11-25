@@ -57,7 +57,7 @@ Development accounts after seeding:
 | Teacher | teacher@edulearn.local | Your DEMO_PASSWORD |
 | Student | student@edulearn.local | Your DEMO_PASSWORD |
 
-The seed runs only outside production, preserves existing accounts/passwords, and adds four subject categories. Registration always creates a student. Administrators provision privileged accounts. A teacher can create and publish a course; a student can find and enroll in it. Admins can inspect all courses and manage accounts. Suspended users lose access immediately because every authenticated request reloads their database record.
+The seed runs only outside production, preserves existing accounts/passwords, and adds four subject categories. Student registration creates student accounts. Faculty have separate login and registration pages; faculty registration requires `FACULTY_REGISTRATION_CODE` in `apps/api/.env` and saves account details in `users` and faculty details in `faculty_profiles`. Keep this invite code private and share it only with approved instructors. Faculty can update their department, designation, qualification, specialization, phone, and bio in dashboard account settings. A teacher can create, edit, and publish courses from the faculty workspace; a student can find and enroll in published courses. Admins can inspect all courses and manage accounts. Suspended users lose access immediately because every authenticated request reloads their database record.
 
 ## Structure
 
