@@ -11,7 +11,8 @@ try {
   for (const [role, name] of [['admin', 'Alex Morgan'], ['teacher', 'Jordan Lee'], ['student', 'Sam Taylor']]) {
     await db.execute('INSERT IGNORE INTO users(name,email,password_hash,role) VALUES (?,?,?,?)', [name, `${role}@edulearn.local`, password, role]);
   }
-  await db.execute("INSERT IGNORE INTO faculty_profiles(user_id) SELECT id FROM users WHERE role='teacher'");
+  await db.execute("INSERT IGNORE INTO faculty(user_id) SELECT id FROM users WHERE role='teacher'");
+  await db.execute("INSERT IGNORE INTO admins(user_id) SELECT id FROM users WHERE role='admin'");
   for (const name of ['Development', 'Design', 'Business', 'Data science']) {
     await db.execute('INSERT IGNORE INTO course_categories(name) VALUES (?)', [name]);
   }

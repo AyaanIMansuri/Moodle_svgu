@@ -49,7 +49,7 @@ export function createApp({ repo, config, mailer }) {
     await issueSession(res, user);
     res.status(201).json({ user: publicUser(user) });
   });
-  app.post('/api/auth/register-faculty', authLimit, async (req, res) => {
+  app.post(['/api/auth/register-faculty', '/api/auth/faculty-register'], authLimit, async (req, res) => {
     const data = z.object({
       name, email, password, inviteCode: z.string().min(1).max(256),
       department: z.string().trim().min(2).max(120),
@@ -67,6 +67,12 @@ export function createApp({ repo, config, mailer }) {
       name: data.name, email: data.email, password_hash: await hashPassword(data.password), role: 'teacher',
       facultyProfile: { department: data.department, designation: data.designation, qualification: data.qualification, specialization: data.specialization, phone: data.phone, bio: data.bio }
     });
+    await issueSession(res, user);
+    res.status(201).json({ user: publicUser(user) });
+  });
+  app.post(['/api/auth/register-admin', '/api/auth/admin-register'], session, roles('admin'), authLimit, async (req, res) => {
+    const data = z.object({ name, email, password }).parse(req.body);
+    const user = await repo.createUser({ name: data.name, email: data.email, password_hash: await hashPassword(data.password), role: 'admin' });
     await issueSession(res, user);
     res.status(201).json({ user: publicUser(user) });
   });
@@ -116,15 +122,20 @@ export function createApp({ repo, config, mailer }) {
   });
   app.post('/api/auth/forgot-password', authLimit, async (req, res) => {
     const data = z.object({ email }).parse(req.body);
-    if (!mailer && !process.env.SMTP_HOST) throw fail(503, 'Password reset email is not configured. Contact your administrator.');
+    const hasMail = !!mailer || !!process.env.SMTP_HOST;
+    if (!hasMail && !config.devResetLink) throw fail(503, 'Password reset email is not configured. Contact your administrator.');
     const user = await repo.findUserByEmail(data.email);
+    let resetUrl;
     if (user && user.status === 'active') {
       const value = token();
       await repo.createReset(digest(value), user.id, new Date(Date.now() + 30 * 60000));
-      const transport = mailer || nodemailer.createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_PORT === '465', auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined });
-      await transport.sendMail({ from: process.env.MAIL_FROM, to: user.email, subject: 'Reset your EduLearn password', text: `Reset your password within 30 minutes: ${config.origin}/reset-password?token=${value}` });
+      resetUrl = `${config.origin}/reset-password?token=${value}`;
+      if (hasMail) {
+        const transport = mailer || nodemailer.createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_PORT === '465', auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined });
+        await transport.sendMail({ from: process.env.MAIL_FROM, to: user.email, subject: 'Reset your EduLearn password', text: `Reset your password within 30 minutes: ${resetUrl}` });
+      }
     }
-    res.json({ message: 'If an active account exists, a password reset link has been sent.' });
+    res.json({ message: hasMail ? 'If an active account exists, a password reset link has been sent.' : 'If an active account exists, a local password reset link is ready.', ...(config.devResetLink && !hasMail && resetUrl ? { resetUrl } : {}) });
   });
   app.post('/api/auth/reset-password', authLimit, async (req, res) => {
     const data = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/), password }).parse(req.body);

@@ -18,7 +18,10 @@ export const repository = {
       const result = await rows('INSERT INTO users(name,email,password_hash,role) VALUES (?,?,?,?)', [user.name, user.email, user.password_hash, user.role], db);
       if (user.role === 'teacher') {
         const profile = user.facultyProfile || {};
-        await rows('INSERT INTO faculty_profiles(user_id,department,designation,qualification,specialization,phone,bio) VALUES (?,?,?,?,?,?,?)', [result.insertId, profile.department || null, profile.designation || null, profile.qualification || null, profile.specialization || null, profile.phone || null, profile.bio || null], db);
+        await rows('INSERT INTO faculty(user_id,department,designation,qualification,specialization,phone,bio) VALUES (?,?,?,?,?,?,?)', [result.insertId, profile.department || null, profile.designation || null, profile.qualification || null, profile.specialization || null, profile.phone || null, profile.bio || null], db);
+      } else if (user.role === 'admin') {
+        const profile = user.adminProfile || {};
+        await rows('INSERT INTO admins(user_id,department,title,phone) VALUES (?,?,?,?)', [result.insertId, profile.department || null, profile.title || null, profile.phone || null], db);
       }
       return result.insertId;
     });
@@ -28,8 +31,8 @@ export const repository = {
   sessionUser: async hash => (await rows('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP()', [hash]))[0],
   deleteSession: hash => rows('DELETE FROM sessions WHERE token_hash=?', [hash]),
   updateProfile: (id, name) => rows('UPDATE users SET name=? WHERE id=?', [name, id]),
-  facultyProfile: async userId => (await rows('SELECT department,designation,qualification,specialization,phone,bio FROM faculty_profiles WHERE user_id=?', [userId]))[0] || null,
-  updateFacultyProfile: (userId, profile) => rows('UPDATE faculty_profiles SET department=?,designation=?,qualification=?,specialization=?,phone=?,bio=? WHERE user_id=?', [profile.department, profile.designation, profile.qualification, profile.specialization || null, profile.phone || null, profile.bio || null, userId]),
+  facultyProfile: async userId => (await rows('SELECT department,designation,qualification,specialization,phone,bio FROM faculty WHERE user_id=?', [userId]))[0] || null,
+  updateFacultyProfile: (userId, profile) => rows('UPDATE faculty SET department=?,designation=?,qualification=?,specialization=?,phone=?,bio=? WHERE user_id=?', [profile.department, profile.designation, profile.qualification, profile.specialization || null, profile.phone || null, profile.bio || null, userId]),
   updatePassword: (id, password) => transaction(async db => {
     await rows('UPDATE users SET password_hash=? WHERE id=?', [password, id], db);
     await rows('DELETE FROM sessions WHERE user_id=?', [id], db);
@@ -56,7 +59,8 @@ export const repository = {
       if (count.n) return 'owns-courses';
     }
     await rows('UPDATE users SET role=?,status=? WHERE id=?', [role, status, id], db);
-    if (role === 'teacher') await rows('INSERT IGNORE INTO faculty_profiles(user_id) VALUES (?)', [id], db);
+    if (role === 'teacher') await rows('INSERT IGNORE INTO faculty(user_id) VALUES (?)', [id], db);
+    if (role === 'admin') await rows('INSERT IGNORE INTO admins(user_id) VALUES (?)', [id], db);
     await rows('DELETE FROM sessions WHERE user_id=?', [id], db);
     await rows('INSERT INTO activity_logs(actor_id,action,entity_id) VALUES (?,?,?)', [actor, 'user.permissions.updated', id], db);
     return 'ok';
