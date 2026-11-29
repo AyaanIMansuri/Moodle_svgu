@@ -60,6 +60,6 @@ export default function Home() {
       <section className="landing-values"><div className="section-intro"><span className="eyebrow">BUILT AROUND YOU</span><h2>A better place to learn.</h2><p>Less friction between where you are and where you want to be.</p></div><div className="value-grid">{[[BookOpen, 'Find your focus', 'Explore published courses by subject and find your next learning opportunity.'], [Palette, 'Follow your curiosity', 'From creative projects to practical skills, there is always something new to discover.'], [Flower2, 'Learn at your pace', 'Take small steps, try new ideas, and build knowledge that stays with you.']].map(([Icon, title, text]) => { const I = Icon as typeof BookOpen; return <article key={String(title)}><I size={26} /><h3>{String(title)}</h3><p>{String(text)}</p></article>; })}</div></section>
       <section className="landing-cta"><div><span className="eyebrow">YOUR NEXT CHAPTER STARTS HERE</span><h2>Let curiosity lead the way.</h2></div><Link href="/register" className="button">Create your free account <ArrowUpRight size={19} /></Link></section>
     </main>
-    <footer className="public-footer"><span>© {new Date().getFullYear()} EduLearn</span><span>Made for curious minds.</span><Link href="/about">About EduLearn</Link></footer>
+    <footer className="public-footer"><span>© {new Date().getFullYear()} EduLearn</span><span>Made for Ayaan Mansuri</span><Link href="/about">About EduLearn</Link></footer>
   </>;
 }
