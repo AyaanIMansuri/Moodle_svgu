@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import { BookOpen, ArrowUpRight, ArrowRight, Layers3, GraduationCap } from 'lucide-react';
+import { BookOpen, ArrowUpRight, ArrowRight, Layers3, GraduationCap, Menu } from 'lucide-react';
 import { Course } from '@/lib/api';
 export function Logo({ light = false }: { light?: boolean }) {
   return <Link href="/" className={`brand ${light ? 'light' : ''}`} aria-label="EduLearn home"><span className="brand-icon"><GraduationCap size={24} strokeWidth={1.8}/></span>edu<span>learn<span className="brand-dot">.</span></span></Link>;
 }
 export function PublicHeader() {
-  return <header className="public-header"><Logo/><nav aria-label="Main navigation"><Link href="/courses">Explore courses</Link><Link href="/faculty">Faculty</Link><Link href="/about">About us</Link></nav><div className="header-actions"><Link className="text-link" href="/login">Sign in</Link><Link className="button small" href="/register">Get started <ArrowUpRight size={16}/></Link></div></header>;
+  return <header className="public-header"><Logo/><nav aria-label="Main navigation"><Link href="/courses">Explore courses</Link><Link href="/faculty">Faculty</Link><Link href="/faq">FAQs</Link><Link href="/about">About us</Link><Link href="/contact">Contact</Link></nav><details className="public-mobile-menu"><summary><Menu size={17}/><span>Menu</span></summary><nav aria-label="Mobile navigation"><Link href="/courses">Explore courses</Link><Link href="/faculty">Faculty</Link><Link href="/faq">FAQs</Link><Link href="/about">About us</Link><Link href="/contact">Contact us</Link></nav></details><div className="header-actions"><Link className="text-link" href="/login">Sign in</Link><Link className="button small" href="/register">Get started <ArrowUpRight size={16}/></Link></div></header>;
 }
 export function Empty({ title, text, href, label }: { title: string; text: string; href?: string; label?: string }) {
   return <div className="empty"><span className="empty-icon"><BookOpen size={28}/></span><h3>{title}</h3><p>{text}</p>{href && <Link className="button small" href={href}>{label} <ArrowRight size={16}/></Link>}</div>;

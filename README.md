@@ -90,7 +90,7 @@ apps/
 - Admins cannot edit their own permissions. The repository protects the last active admin and prevents conversion of course-owning teachers to students.
 - SQL DDL auto-commits in MySQL: back up before migrations and repair a partially applied failed migration before rerunning. The runner uses a MySQL advisory lock and tracks successful migrations.
 - Login errors do not distinguish absent, incorrect, and suspended accounts. Password reset responses do not reveal account existence. Reset tokens are never logged.
-- Configure `SMTP_HOST`, `SMTP_PORT`, credentials, and `MAIL_FROM` for password reset. Without SMTP, reset returns an explicit service-unavailable message. Email verification is deferred.
+- Configure `SMTP_HOST`, `SMTP_PORT`, credentials, and `MAIL_FROM` for password reset and the Contact Us form. Set `CONTACT_EMAIL` to the institution inbox that should receive contact messages. Without mail settings, the form directs visitors to their institution administrator. Email verification is deferred.
 - User and course listings currently return at most 200 records. Pagination, full audit coverage, and advanced reporting are subsequent work. The teacher overview uses the current course-list limit.
 - Expired session/reset records are rejected automatically. Schedule periodic database cleanup before production use: `DELETE FROM sessions WHERE expires_at < UTC_TIMESTAMP(); DELETE FROM password_resets WHERE expires_at < UTC_TIMESTAMP();`.
 

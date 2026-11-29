@@ -24,6 +24,7 @@ export function createApp({ repo, config, mailer }) {
     next();
   });
   const authLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, message: { message: 'Too many requests. Please try again in 15 minutes.' } });
+  const contactLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false, message: { message: 'Please wait before sending another message.' } });
   const writeLimit = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false, message: { message: 'Too many requests. Please try again shortly.' } });
   app.use('/api', writeLimit);
   const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: config.production, path: '/' };
@@ -43,6 +44,32 @@ export function createApp({ repo, config, mailer }) {
     res.cookie('edulearn_session', value, { ...cookieOptions, maxAge: 7 * 86400000 });
   }
   app.get('/api/health', async (_req, res) => { await repo.health(); res.json({ status: 'ok', database: 'connected' }); });
+  app.post('/api/contact', contactLimit, async (req, res) => {
+    const data = z.object({
+      name,
+      email,
+      topic: z.enum(['courses', 'account', 'faculty', 'technical', 'other']),
+      message: z.string().trim().min(10).max(3000)
+    }).parse(req.body);
+    const recipient = process.env.CONTACT_EMAIL;
+    if ((!mailer && !process.env.SMTP_HOST) || !recipient || !process.env.MAIL_FROM) {
+      return res.status(503).json({ message: 'The contact form is not available yet. Please contact your institution administrator.' });
+    }
+    const transport = mailer || nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT || 587),
+      secure: process.env.SMTP_PORT === '465',
+      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined
+    });
+    await transport.sendMail({
+      from: process.env.MAIL_FROM,
+      to: recipient,
+      replyTo: data.email,
+      subject: `EduLearn contact: ${data.topic}`,
+      text: `From: ${data.name} <${data.email}>\nTopic: ${data.topic}\n\n${data.message}`
+    });
+    res.status(201).json({ message: 'Thanks for reaching out. Your message has been sent.' });
+  });
   app.post('/api/auth/register', authLimit, async (req, res) => {
     const data = z.object({ name, email, password }).parse(req.body);
     const user = await repo.createUser({ name: data.name, email: data.email, password_hash: await hashPassword(data.password), role: 'student' });
