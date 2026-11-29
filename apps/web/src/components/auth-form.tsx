@@ -84,7 +84,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   } else if (mode === 'register') {
     accountSwitch = <>Already have an account? <Link href="/login">Sign in <ArrowUpRight size={14} /></Link></>;
   } else if (mode === 'admin-login') {
-    accountSwitch = null;
+    accountSwitch = <>Need an admin account? <Link href="/admin/register">Register with an invite code <ArrowUpRight size={14} /></Link></>;
   } else if (mode === 'admin-register') {
     accountSwitch = <>Already an administrator? <Link href="/admin/login">Sign in <ArrowUpRight size={14} /></Link></>;
   }
@@ -94,7 +94,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     : mode === 'faculty-register'
       ? 'Create your faculty account and start building courses.'
       : mode === 'admin-register'
-        ? 'Add an administrator account to the platform.'
+        ? 'Register a platform administrator using a trusted invite code.'
       : isLogin
         ? 'Good to see you. Pick up where you left off.'
         : 'Keep your account secure with a new password.';
@@ -128,7 +128,9 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           {!success && <form onSubmit={submit} className="form">
             {isRegister && <label>Full name<input name="name" autoComplete="name" placeholder="Your full name" minLength={2} maxLength={100} required /></label>}
             {mode !== 'reset-password' && <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></label>}
-            {mode === 'faculty-register' && <label>Faculty registration code<input name="inviteCode" autoComplete="off" placeholder="Provided by your system owner" maxLength={256} required /></label>}
+            {(mode === 'faculty-register' || mode === 'admin-register') && <>
+              <label>{isAdmin ? 'Administrator registration code' : 'Faculty registration code'}<input name="inviteCode" autoComplete="off" placeholder="Provided by your system owner" maxLength={256} required /></label>
+            </>}
             {mode === 'faculty-register' && <>
               <label>Department<input name="department" placeholder="e.g. Computer Science" minLength={2} maxLength={120} required /></label>
               <label>Designation<input name="designation" placeholder="e.g. Lecturer" minLength={2} maxLength={120} required /></label>
@@ -136,6 +138,11 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
               <label>Specialization <small>(optional)</small><input name="specialization" placeholder="e.g. Data science" maxLength={160} /></label>
               <label>Phone number <small>(optional)</small><input name="phone" type="tel" autoComplete="tel" placeholder="Your contact number" maxLength={32} /></label>
               <label>Faculty bio <small>(optional)</small><textarea name="bio" rows={3} maxLength={2000} placeholder="A short introduction for learners" /></label>
+            </>}
+            {mode === 'admin-register' && <>
+              <label>Department or institution<input name="department" placeholder="e.g. SVGU Administration" minLength={2} maxLength={120} required /></label>
+              <label>Administrator title<input name="title" placeholder="e.g. Platform administrator" minLength={2} maxLength={120} required /></label>
+              <label>Phone number <small>(optional)</small><input name="phone" type="tel" autoComplete="tel" placeholder="Your contact number" maxLength={32} /></label>
             </>}
             {['login', 'register', 'faculty-login', 'faculty-register', 'admin-login', 'admin-register', 'reset-password'].includes(mode) && <label>
               <span className="label-row">Password{isLogin && <Link href="/forgot-password">Forgot password?</Link>}</span>
@@ -150,7 +157,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           {accountSwitch && <p className="auth-switch">{accountSwitch}</p>}
           {mode === 'register' && <div className="form-footnote">Teacher and administrator accounts are created by your institution&apos;s administrator.</div>}
           {mode === 'faculty-register' && <div className="form-footnote">Faculty registration is invite-only. Ask your EduLearn administrator for a registration code.</div>}
-          {mode === 'admin-register' && <div className="form-footnote">Only signed-in administrators can create another administrator account.</div>}
+          {(mode === 'faculty-register' || mode === 'admin-register') && <div className="form-footnote">{isAdmin ? 'Admin registration is invite-only. Keep the registration code restricted to trusted platform owners.' : 'Faculty registration is invite-only. Ask your EduLearn administrator for a registration code.'}</div>}
         </div>
         <small className="auth-copyright">© {new Date().getFullYear()} EduLearn. Keep growing.</small>
       </section>
