@@ -63,7 +63,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         setError(isAdmin ? 'This account does not have administrator access.' : 'This is a student account. Sign in through the student login page instead.');
       } else if (result.user) {
         setUser(result.user);
-        router.push('/dashboard');
+        router.push(result.user.role === 'admin' ? '/admin/dashboard' : '/dashboard');
       } else {
         setSuccess(result.message || 'Done.');
         if (result.resetUrl) setResetUrl(result.resetUrl);

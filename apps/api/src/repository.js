@@ -100,11 +100,16 @@ export const repository = {
   }),
   unenroll: (userId, courseId) => rows('DELETE FROM enrollments WHERE student_id=? AND course_id=?', [userId, courseId]),
   enrollments: userId => rows('SELECT c.*,u.name AS teacher_name FROM enrollments e JOIN courses c ON c.id=e.course_id JOIN users u ON u.id=c.teacher_id WHERE e.student_id=? ORDER BY e.created_at DESC', [userId]),
-  dashboard: async user => {
+  dashboard: async (user, range = '30d') => {
     if (user.role === 'admin') {
-      const [counts] = await rows("SELECT (SELECT COUNT(*) FROM users WHERE role='student') AS students, (SELECT COUNT(*) FROM users WHERE role='teacher') AS teachers, (SELECT COUNT(*) FROM courses) AS courses, (SELECT COUNT(*) FROM enrollments) AS enrollments");
+      const [counts] = await rows("SELECT (SELECT COUNT(*) FROM users WHERE role='student') AS students, (SELECT COUNT(*) FROM users WHERE role='teacher') AS teachers, (SELECT COUNT(*) FROM courses) AS courses, (SELECT COUNT(*) FROM course_categories) AS subjects, (SELECT COUNT(*) FROM enrollments) AS enrollments, (SELECT COUNT(*) FROM courses WHERE status='published') AS published, (SELECT COUNT(*) FROM courses WHERE status='draft') AS drafts, (SELECT COUNT(*) FROM users WHERE status='active' AND role='student') AS active_students, (SELECT COUNT(*) FROM users WHERE status='suspended' AND role='student') AS inactive_students");
       const activity = await rows('SELECT a.action,a.created_at,u.name FROM activity_logs a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.id DESC LIMIT 8');
-      return { counts, courses: (await repository.courses(user)).slice(0, 6), activity };
+      const days = ({ '7d': 7, '30d': 30, '3m': 90, '1y': 365 })[range] || 30;
+      const since = new Date(Date.now() - days * 86400000);
+      const registrations = await rows("SELECT DATE(created_at) AS date, COUNT(*) AS count FROM users WHERE role='student' AND created_at>=? GROUP BY DATE(created_at) ORDER BY date", [since]);
+      const enrollments = await rows('SELECT DATE(created_at) AS date, COUNT(*) AS count FROM enrollments WHERE created_at>=? GROUP BY DATE(created_at) ORDER BY date', [since]);
+      const students = await rows("SELECT u.id,u.name,u.email,u.status,u.created_at,COUNT(e.id) AS enrolled_courses FROM users u LEFT JOIN enrollments e ON e.student_id=u.id WHERE u.role='student' GROUP BY u.id ORDER BY u.created_at DESC LIMIT 200");
+      return { counts, courses: await repository.courses(user), activity, students, analytics: { range, registrations, enrollments } };
     }
     if (user.role === 'teacher') {
       const courses = (await repository.courses(user)).filter(c => c.teacher_id === user.id);

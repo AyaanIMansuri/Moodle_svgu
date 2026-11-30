@@ -30,7 +30,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
-  async function logout() { authRequest.current += 1; await api('/auth/logout', 'POST'); setAuthenticatedUser(null); window.location.assign('/login'); }
+  async function logout() {
+    authRequest.current += 1;
+    try { await api('/auth/logout', 'POST'); }
+    finally {
+      setAuthenticatedUser(null);
+      window.location.assign('/login');
+    }
+  }
   return <Context.Provider value={{ user, loading, error, refresh, setUser: setAuthenticatedUser, logout }}>{children}</Context.Provider>;
 }
 export function useAuth() { return useContext(Context)!; }

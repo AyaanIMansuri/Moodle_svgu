@@ -163,7 +163,10 @@ export function createApp({ repo, config, mailer }) {
     if (!await repo.resetPassword(digest(data.token), await hashPassword(data.password))) throw fail(400, 'This reset link has expired or has already been used.');
     res.clearCookie('edulearn_session', cookieOptions).json({ message: 'Password reset. You can now sign in.' });
   });
-  app.get('/api/dashboard', session, async (req, res) => res.json(await repo.dashboard(req.user)));
+  app.get('/api/dashboard', session, async (req, res) => {
+    const range = z.enum(['7d', '30d', '3m', '1y']).default('30d').parse(req.query.range);
+    res.json(await repo.dashboard(req.user, range));
+  });
   app.get('/api/admin/users', session, roles('admin'), async (_req, res) => res.json({ users: await repo.users() }));
   app.post('/api/admin/users', session, roles('admin'), async (req, res) => {
     const data = z.object({ name, email, password, role: z.enum(['admin', 'teacher', 'student']) }).parse(req.body);

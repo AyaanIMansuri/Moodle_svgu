@@ -62,6 +62,34 @@ test('login rotates sessions and logout revokes them', async () => {
   assert.equal((await agent.post('/api/auth/logout').set(headers)).status, 200);
   assert.equal((await agent.get('/api/auth/me')).status, 401); assert.equal(sessions.size, 0);
 });
+test('admin and student sessions keep their own identity and dashboard role', async () => {
+  users.push({ id: 2, name: 'Javed Student', email: 'javed@test.com', role: 'student', status: 'active', password_hash: await hashPassword('Student-password-123') });
+  const admin = request.agent(app);
+  const student = request.agent(app);
+
+  const adminLogin = await login(admin);
+  assert.equal(adminLogin.body.user.id, 1);
+  assert.equal(adminLogin.body.user.role, 'admin');
+  assert.equal((await admin.get('/api/auth/me')).body.user.name, 'Admin User');
+  assert.equal((await admin.get('/api/dashboard')).body.role, 'admin');
+
+  const studentLogin = await login(student, { email: 'javed@test.com', password: 'Student-password-123' });
+  assert.equal(studentLogin.body.user.id, 2);
+  assert.equal(studentLogin.body.user.role, 'student');
+  assert.equal((await student.get('/api/auth/me')).body.user.name, 'Javed Student');
+  assert.equal((await student.get('/api/dashboard')).body.role, 'student');
+
+  await student.post('/api/auth/logout').set(headers);
+  assert.equal((await student.get('/api/auth/me')).status, 401);
+  assert.equal((await admin.get('/api/auth/me')).body.user.name, 'Admin User');
+  assert.equal(sessions.size, 1);
+});
+test('dashboard analytics accepts supported ranges and rejects invalid ranges', async () => {
+  const admin = request.agent(app);
+  await login(admin);
+  for (const range of ['7d', '30d', '3m', '1y']) assert.equal((await admin.get(`/api/dashboard?range=${range}`)).status, 200);
+  assert.equal((await admin.get('/api/dashboard?range=all-time')).status, 422);
+});
 test('protected routes reject anonymous, expired and suspended sessions', async () => {
   assert.equal((await request(app).get('/api/dashboard')).status, 401);
   const agent = request.agent(app); await login(agent);
