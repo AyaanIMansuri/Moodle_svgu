@@ -45,6 +45,10 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     if (mode === 'reset-password') body.token = params.get('token') || '';
 
     try {
+      if (mode === 'admin-login') {
+        await api('/auth/logout', 'POST').catch(() => undefined);
+        setUser(null);
+      }
       const endpoint = mode === 'faculty-register'
         ? 'register-faculty'
         : mode === 'faculty-login' || mode === 'admin-login'
@@ -118,23 +122,23 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           <Notice success>{success}</Notice>
           {resetUrl && <div className="local-reset-link"><p>This development reset link expires in 30 minutes.</p><Link href={resetUrl} className="button small">Open password reset <ArrowRight size={16} /></Link></div>}
 
-          {!success && <form onSubmit={submit} className="form">
-            {isRegister && <label>Full name<input name="name" autoComplete="name" placeholder="Your full name" minLength={2} maxLength={100} required /></label>}
-            {mode !== 'reset-password' && <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></label>}
+          {!success && <form onSubmit={submit} className="form" suppressHydrationWarning>
+            {isRegister && <label>Full name<input suppressHydrationWarning name="name" autoComplete="name" placeholder="Your full name" minLength={2} maxLength={100} required /></label>}
+            {mode !== 'reset-password' && <label>Email address<input suppressHydrationWarning name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></label>}
             {mode === 'faculty-register' && <>
-              <label>Faculty registration code<input name="inviteCode" autoComplete="off" placeholder="Provided by your system owner" maxLength={256} required /></label>
+              <label>Faculty registration code<input suppressHydrationWarning name="inviteCode" autoComplete="off" placeholder="Provided by your system owner" maxLength={256} required /></label>
             </>}
             {mode === 'faculty-register' && <>
-              <label>Department<input name="department" placeholder="e.g. Computer Science" minLength={2} maxLength={120} required /></label>
-              <label>Designation<input name="designation" placeholder="e.g. Lecturer" minLength={2} maxLength={120} required /></label>
-              <label>Highest qualification<input name="qualification" placeholder="e.g. M.Sc. Computer Science" minLength={2} maxLength={160} required /></label>
-              <label>Specialization <small>(optional)</small><input name="specialization" placeholder="e.g. Data science" maxLength={160} /></label>
-              <label>Phone number <small>(optional)</small><input name="phone" type="tel" autoComplete="tel" placeholder="Your contact number" maxLength={32} /></label>
-              <label>Faculty bio <small>(optional)</small><textarea name="bio" rows={3} maxLength={2000} placeholder="A short introduction for learners" /></label>
+              <label>Department<input suppressHydrationWarning name="department" placeholder="e.g. Computer Science" minLength={2} maxLength={120} required /></label>
+              <label>Designation<input suppressHydrationWarning name="designation" placeholder="e.g. Lecturer" minLength={2} maxLength={120} required /></label>
+              <label>Highest qualification<input suppressHydrationWarning name="qualification" placeholder="e.g. M.Sc. Computer Science" minLength={2} maxLength={160} required /></label>
+              <label>Specialization <small>(optional)</small><input suppressHydrationWarning name="specialization" placeholder="e.g. Data science" maxLength={160} /></label>
+              <label>Phone number <small>(optional)</small><input suppressHydrationWarning name="phone" type="tel" autoComplete="tel" placeholder="Your contact number" maxLength={32} /></label>
+              <label>Faculty bio <small>(optional)</small><textarea suppressHydrationWarning name="bio" rows={3} maxLength={2000} placeholder="A short introduction for learners" /></label>
             </>}
             {['login', 'register', 'faculty-login', 'faculty-register', 'admin-login', 'reset-password'].includes(mode) && <label>
               <span className="label-row">Password{isLogin && <Link href="/forgot-password">Forgot password?</Link>}</span>
-              <input name="password" type="password" autoComplete={isLogin ? 'current-password' : 'new-password'} placeholder={isLogin ? 'Enter your password' : 'At least 12 characters'} minLength={isLogin ? 1 : 12} maxLength={128} required />
+              <input suppressHydrationWarning name="password" type="password" autoComplete={isLogin ? 'current-password' : 'new-password'} placeholder={isLogin ? 'Enter your password' : 'At least 12 characters'} minLength={isLogin ? 1 : 12} maxLength={128} required />
             </label>}
             <button className="button" disabled={busy}>
               {busy ? 'Please wait…' : isLogin ? 'Sign in to your workspace' : mode === 'register' || mode === 'faculty-register' ? (isFaculty ? 'Create faculty account' : 'Create your account') : mode === 'forgot-password' ? 'Send reset link' : 'Save new password'}
