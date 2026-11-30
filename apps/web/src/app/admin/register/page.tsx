@@ -1,6 +1,5 @@
-import { Suspense } from 'react';
-import { AuthForm } from '@/components/auth-form';
+import { redirect } from 'next/navigation';
 
 export default function AdminRegisterPage() {
-  return <Suspense><AuthForm mode="admin-register" /></Suspense>;
+  redirect('/admin/login');
 }
