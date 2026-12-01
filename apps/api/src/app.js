@@ -227,7 +227,10 @@ export function createApp({ repo, config, mailer }) {
     if (error instanceof z.ZodError) return res.status(422).json({ message: error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join(' ') });
     if (error.code === 'ER_DUP_ENTRY') return res.status(409).json({ message: 'A record with these details already exists.' });
     if (error.code === 'ER_NO_REFERENCED_ROW_2') return res.status(422).json({ message: 'The selected related record does not exist.' });
-    if (['ECONNREFUSED', 'ER_ACCESS_DENIED_ERROR', 'ER_BAD_DB_ERROR', 'ER_NO_SUCH_TABLE'].includes(error.code)) return res.status(503).json({ message: 'Database is unavailable. Check the API environment settings and run the migrations.' });
+    if (['ECONNREFUSED', 'ER_ACCESS_DENIED_ERROR', 'ER_BAD_DB_ERROR', 'ER_NO_SUCH_TABLE'].includes(error.code)) {
+      console.error('Database unavailable:', error.code);
+      return res.status(503).json({ message: 'Database is unavailable. Check the API environment settings and run the migrations.' });
+    }
     if (!error.status) console.error('Request failed:', error.code || error.name);
     res.status(error.status || 500).json({ message: error.status && error.status < 500 ? error.message : 'An unexpected error occurred. Please try again.' });
   });
