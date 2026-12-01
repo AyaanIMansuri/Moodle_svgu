@@ -112,7 +112,11 @@ export function createApp({ repo, config, mailer }) {
     if (req.cookies.edulearn_session) await repo.deleteSession(digest(req.cookies.edulearn_session));
     res.clearCookie('edulearn_session', cookieOptions).json({ message: 'Signed out.' });
   });
-  app.get('/api/auth/me', session, (req, res) => res.json({ user: publicUser(req.user) }));
+  app.get('/api/auth/me', async (req, res) => {
+    const value = req.cookies.edulearn_session;
+    const user = typeof value === 'string' && /^[a-f0-9]{64}$/.test(value) ? await repo.sessionUser(digest(value)) : null;
+    res.json({ user: user?.status === 'active' ? publicUser(user) : null });
+  });
   app.patch('/api/profile', session, async (req, res) => {
     const data = z.object({ name }).parse(req.body);
     await repo.updateProfile(req.user.id, data.name);

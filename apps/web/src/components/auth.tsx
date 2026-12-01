@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
-import { api, ApiError, User } from '@/lib/api';
+import { api, User } from '@/lib/api';
 type Auth = { user: User | null; loading: boolean; error: string; refresh: () => Promise<void>; setUser: (user: User | null) => void; logout: () => Promise<void> };
 const Context = createContext<Auth | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -18,12 +18,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const requestId = ++authRequest.current;
     setError('');
     try {
-      const data = await api<{ user: User }>('/auth/me');
+      const data = await api<{ user: User | null }>('/auth/me');
       if (requestId === authRequest.current) setUser(data.user);
     } catch (e) {
       if (requestId === authRequest.current) {
         setUser(null);
-        if (!(e instanceof ApiError && e.status === 401)) setError((e as Error).message);
+        setError((e as Error).message);
       }
     } finally {
       if (requestId === authRequest.current) setLoading(false);

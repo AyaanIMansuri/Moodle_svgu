@@ -39,6 +39,11 @@ test('passwords use salted hashes and reject incorrect passwords', async () => {
   const hash = await hashPassword('secret'); assert.notEqual(hash, await hashPassword('secret'));
   assert.equal(await verifyPassword('secret', hash), true); assert.equal(await verifyPassword('wrong', hash), false);
 });
+test('session check returns a null user for anonymous requests', async () => {
+  const res = await request(app).get('/api/auth/me');
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body, { user: null });
+});
 test('registration forces student role and does not expose credentials', async () => {
   const agent = request.agent(app); const res = await register(agent, { role: 'admin', status: 'active' });
   assert.equal(res.status, 201); assert.equal(res.body.user.role, 'student'); assert.equal(res.body.user.password_hash, undefined);
@@ -60,7 +65,8 @@ test('login rotates sessions and logout revokes them', async () => {
   const agent = request.agent(app); await login(agent); assert.equal(sessions.size, 1);
   await login(agent); assert.equal(sessions.size, 1);
   assert.equal((await agent.post('/api/auth/logout').set(headers)).status, 200);
-  assert.equal((await agent.get('/api/auth/me')).status, 401); assert.equal(sessions.size, 0);
+  const session = await agent.get('/api/auth/me');
+  assert.equal(session.status, 200); assert.deepEqual(session.body, { user: null }); assert.equal(sessions.size, 0);
 });
 test('admin and student sessions keep their own identity and dashboard role', async () => {
   users.push({ id: 2, name: 'Javed Student', email: 'javed@test.com', role: 'student', status: 'active', password_hash: await hashPassword('Student-password-123') });
@@ -80,7 +86,7 @@ test('admin and student sessions keep their own identity and dashboard role', as
   assert.equal((await student.get('/api/dashboard')).body.role, 'student');
 
   await student.post('/api/auth/logout').set(headers);
-  assert.equal((await student.get('/api/auth/me')).status, 401);
+  assert.deepEqual((await student.get('/api/auth/me')).body, { user: null });
   assert.equal((await admin.get('/api/auth/me')).body.user.name, 'Admin User');
   assert.equal(sessions.size, 1);
 });
@@ -123,7 +129,7 @@ test('password change validates old password and revokes sessions', async () => 
   const agent = request.agent(app); await login(agent);
   assert.equal((await agent.put('/api/profile/password').set(headers).send({ currentPassword: 'wrong', password: 'Another-password-123' })).status, 400);
   assert.equal((await agent.put('/api/profile/password').set(headers).send({ currentPassword: 'Secure-password-123', password: 'Another-password-123' })).status, 200);
-  assert.equal((await agent.get('/api/auth/me')).status, 401);
+  assert.deepEqual((await agent.get('/api/auth/me')).body, { user: null });
   assert.equal(await verifyPassword('Another-password-123', users[0].password_hash), true);
 });
 test('password reset is generic, single-use, and revokes sessions', async () => {
@@ -135,7 +141,7 @@ test('password reset is generic, single-use, and revokes sessions', async () => 
   assert.equal(resets.has(digest(value)), true);
   const body = { token: value, password: 'New-secure-password' };
   assert.equal((await agent.post('/api/auth/reset-password').set(headers).send(body)).status, 200);
-  assert.equal((await agent.get('/api/auth/me')).status, 401);
+  assert.deepEqual((await agent.get('/api/auth/me')).body, { user: null });
   assert.equal((await agent.post('/api/auth/reset-password').set(headers).send(body)).status, 400);
 });
 test('expired reset links are rejected', async () => {
