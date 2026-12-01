@@ -11,6 +11,9 @@ export const config = {
     host: process.env.DB_HOST || '127.0.0.1', port: Number(process.env.DB_PORT || 3306),
     user: process.env.DB_USER || 'root', password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'moodle', connectionLimit: 10,
-    timezone: 'Z', decimalNumbers: true
+    timezone: 'Z', decimalNumbers: true,
+    ...(process.env.DB_SSL === 'true' ? {
+      ssl: process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA.replace(/\\n/g, '\n') } : {}
+    } : {})
   }
 };
