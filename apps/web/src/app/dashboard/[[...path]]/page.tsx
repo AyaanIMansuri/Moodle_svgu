@@ -12,7 +12,7 @@ export default function DashboardPage() {
   const { user, loading, error: authError, logout } = useAuth(); const router = useRouter(); const pathname = usePathname();
   const section = pathname.split('/')[2] || 'overview';
   const [mobile, setMobile] = useState(false); const [error, setError] = useState('');
-  useEffect(() => { if (!loading && !user && !authError) router.replace('/login'); else if (!loading && user?.role === 'admin' && pathname === '/dashboard') router.replace('/admin/dashboard'); }, [user, loading, authError, router, pathname]);
+  useEffect(() => { if (!loading && !user && !authError) router.replace('/login'); }, [user, loading, authError, router]);
   if (loading) return <div className="loading full">Opening your workspace…</div>;
   if (authError) return <main className="narrow"><Notice>{authError}</Notice><Link href="/login">Back to sign in</Link></main>;
   if (!user) return <div className="loading full">Redirecting to sign in…</div>;
